@@ -1,4 +1,4 @@
-import { provisionHotspotUser, buildMikrotikComment } from "./mikrotik.js";
+import { provisionHotspotUser, buildMikrotikComment, resolveDurationStr } from "./mikrotik.js";
 import { sendMessage } from "./messaging.js";
 import config from "./config.js";
 
@@ -31,7 +31,7 @@ export async function enqueueProvisioning(
  */
 export async function processPendingQueue(db) {
   const due = await db.query(`
-        SELECT pq.*, pl.duration_str 
+        SELECT pq.*, pl.duration_str, pl.duration_days, pl.shared_users 
         FROM provisioning_queue pq
         LEFT JOIN plans pl ON pl.mikrotik_profile = pq.mikrotik_profile
         WHERE pq.status IN ('pending', 'abandoned') AND pq.next_retry_at <= NOW()
@@ -64,12 +64,13 @@ async function processJob(db, job) {
 
   try {
     const comment = buildMikrotikComment(job.phone, job.plan_name);
+    const limitUptime = resolveDurationStr(job);
 
     await provisionHotspotUser(
       job.pin,
       job.mikrotik_profile,
       comment,
-      job.duration_str || null,
+      limitUptime,
     );
 
     // ✅ Success — mark complete and notify user

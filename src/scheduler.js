@@ -186,16 +186,7 @@ async function expireOverdueTickets(db) {
 
     for (const sub of rows) {
       try {
-        // Safety check: verify router state
         const pinStr = String(sub.pin);
-        const mkUser = await getHotspotUser(pinStr);
-        if (mkUser && (!mkUser.uptime || mkUser.uptime === "0s" || mkUser.uptime === "00:00:00")) {
-          // Extra guard: If user has 0 uptime on router, they never actually used it!
-          // Reset them to unactivated state so they don't lose their ticket.
-          console.warn(`⚠️ Ticket PIN ${pinStr} has 0 uptime on router — resetting to unactivated state.`);
-          await db.query(`UPDATE subscriptions SET start_time = NULL, expiry_time = NULL WHERE id = $1`, [sub.id]);
-          continue;
-        }
 
         // 1. Kick any active session
         await removeActiveSessions(pinStr);

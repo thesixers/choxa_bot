@@ -43,38 +43,116 @@ export function buildMikrotikComment(phone, planName) {
 }
 
 /**
+ * Parses duration strings like '7d 00:00:00', '0d 01:00:00', or '1d' into total seconds.
+ * @param {string} str
+ * @returns {number|null}
+ */
+export function parseDurationToSeconds(str) {
+  if (!str || typeof str !== "string") return null;
+  const trimmed = str.trim();
+
+  // Pattern: "Xd HH:MM:SS" (e.g. "7d 00:00:00" or "0d 01:00:00")
+  const standardMatch = trimmed.match(/^(\d+)d\s+(\d{1,2}):(\d{2}):(\d{2})$/);
+  if (standardMatch) {
+    const d = parseInt(standardMatch[1], 10);
+    const h = parseInt(standardMatch[2], 10);
+    const m = parseInt(standardMatch[3], 10);
+    const s = parseInt(standardMatch[4], 10);
+    return ((d * 24 + h) * 60 + m) * 60 + s;
+  }
+
+  // Pattern: "HH:MM:SS"
+  const hmsMatch = trimmed.match(/^(\d{1,2}):(\d{2}):(\d{2})$/);
+  if (hmsMatch) {
+    const h = parseInt(hmsMatch[1], 10);
+    const m = parseInt(hmsMatch[2], 10);
+    const s = parseInt(hmsMatch[3], 10);
+    return (h * 60 + m) * 60 + s;
+  }
+
+  // Pattern: combination of 1w2d3h4m5s
+  let total = 0;
+  let matched = false;
+  const regex = /(\d+)\s*(w|d|h|m|s)/gi;
+  let m;
+  while ((m = regex.exec(trimmed)) !== null) {
+    matched = true;
+    const val = parseInt(m[1], 10);
+    const unit = m[2].toLowerCase();
+    if (unit === "w") total += val * 7 * 86400;
+    else if (unit === "d") total += val * 86400;
+    else if (unit === "h") total += val * 3600;
+    else if (unit === "m") total += val * 60;
+    else if (unit === "s") total += val;
+  }
+  if (matched) return total;
+
+  return null;
+}
+
+/**
+ * Formats total seconds into MikroTik limit-uptime format "Xd HH:MM:SS".
+ * @param {number} totalSeconds
+ * @returns {string}
+ */
+export function formatSecondsToDurationStr(totalSeconds) {
+  const totalDays = Math.floor(totalSeconds / 86400);
+  const rem1 = totalSeconds % 86400;
+  const totalHours = Math.floor(rem1 / 3600);
+  const rem2 = rem1 % 3600;
+  const totalMins = Math.floor(rem2 / 60);
+  const totalSecs = rem2 % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${totalDays}d ${pad(totalHours)}:${pad(totalMins)}:${pad(totalSecs)}`;
+}
+
+/**
  * Resolves or formats the limit-uptime string for a plan (e.g. '1d 00:00:00' or '0d 01:00:00').
+ * Multiplies uptime by shared_users so concurrent devices on the same ticket PIN
+ * do not deplete the uptime prematurely.
  * @param {object} plan
  * @returns {string|null}
  */
 export function resolveDurationStr(plan) {
+  const sharedUsers = Math.max(1, parseInt(plan?.shared_users, 10) || 1);
+
   if (plan?.duration_str && String(plan.duration_str).trim()) {
+    const secs = parseDurationToSeconds(String(plan.duration_str));
+    if (secs !== null && secs > 0) {
+      return formatSecondsToDurationStr(secs * sharedUsers);
+    }
     return String(plan.duration_str).trim();
   }
+
   const days = Number(plan?.duration_days);
   if (days === 0.04 || plan?.name?.toLowerCase().includes("hour")) {
-    return "0d 01:00:00";
+    return formatSecondsToDurationStr(3600 * sharedUsers);
   }
   if (!isNaN(days) && days > 0) {
-    return `${Math.round(days)}d 00:00:00`;
+    const totalDays = Math.round(days * sharedUsers);
+    return `${totalDays}d 00:00:00`;
   }
   return null;
 }
 
 /**
  * Calculates the wall-clock expiry Date given a plan and starting date.
+ * (Calendar expiry remains the actual duration of the plan, not multiplied by devices).
  * @param {object} plan
  * @param {Date} [fromDate]
  * @returns {Date}
  */
 export function calculateExpiryDate(plan, fromDate = new Date()) {
   const expiry = new Date(fromDate);
-  const durStr = resolveDurationStr(plan);
-  if (durStr && durStr.includes("01:00:00")) {
+  const days = Number(plan?.duration_days);
+  const durStr = plan?.duration_str ? String(plan.duration_str).trim() : "";
+
+  if (days === 0.04 || plan?.name?.toLowerCase().includes("hour") || durStr.includes("01:00:00")) {
     expiry.setHours(expiry.getHours() + 1);
-  } else {
-    const days = Number(plan?.duration_days) || 1;
+  } else if (!isNaN(days) && days > 0) {
     expiry.setTime(expiry.getTime() + days * 24 * 60 * 60 * 1000);
+  } else {
+    expiry.setTime(expiry.getTime() + 1 * 24 * 60 * 60 * 1000);
   }
   return expiry;
 }
