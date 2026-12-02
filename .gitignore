@@ -1,4 +1,4 @@
 node_modules
 .env
 auth
-chulo_logs.txt
+*_logs.txt
