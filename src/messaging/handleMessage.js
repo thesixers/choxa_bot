@@ -1,11 +1,11 @@
 import {
   createDynamicVirtualAccount,
   verifyVirtualAccountPayment,
-} from "./flutterwave.js";
-import { fulfillPayment } from "./fulfillPayment.js";
-import { sendMessage } from "./messaging/messaging.js";
+} from "../flutterwave/flutterwave.js";
+import { fulfillPayment } from "../mikrotik/fulfillPayment.js";
+import { sendMessage } from "./messaging.js";
 import { handleAdminMessage } from "./adminHandler.js";
-import config from "./config.js";
+import config from "../config.js";
 
 const EMOJI_NUMS = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣"];
 

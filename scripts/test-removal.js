@@ -1,4 +1,4 @@
-import { removeActiveSessions, getActiveSessions } from "../src/mikrotik.js";
+import { removeActiveSessions, getActiveSessions } from "../src/mikrotik/mikrotik.js";
 
 const testRemoval = async (username) => {
   console.log(`🔍 Checking active sessions for '${username}'...`);

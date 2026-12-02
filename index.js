@@ -33,6 +33,7 @@ const db = new pg.Pool({
 });
 
 app.decorate("db", db);
+app.decorateRequest("db", db);
 
 app.get("/", () => `Welcome to ${config.ispName}`);
 
@@ -41,14 +42,14 @@ app.post("/webhook/flutterwave", flutter_webhook);
 
 app.listen(process.env.PORT || 3001, async () => {
   // 1. Ensure DB tables exist before running anything else
-  await setupDB();
+  await setupDB(db);
 
   // 2. Pre-initialize the messaging router with db pool immediately
   // to avoid "DB pool not initialized" if schedulers run before bots connect
   initMessaging(db, null, null);
 
   // 3. Start bots in background
-  startBot().catch(err => console.error("❌ Error starting bots:", err));
+  startBot(db).catch(err => console.error("❌ Error starting bots:", err));
 
   // Expiry alerts + MikroTik cleanup + retry jobs
   startScheduler(db);

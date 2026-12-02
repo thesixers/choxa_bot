@@ -1,12 +1,12 @@
-import { handleMessage } from "./handleMessage";
-import { initMessaging, updateWhatsAppSocket } from "./messaging";
-import { startTelegramBot } from "./telegram-connect";
-import { connectToWhatsApp } from "./whatsapp-connect";
+import { handleMessage } from "./handleMessage.js";
+import { initMessaging, updateWhatsAppSocket } from "./messaging.js";
+import { startTelegramBot } from "./telegram-connect.js";
+import { connectToWhatsApp } from "./whatsapp-connect.js";
 
 let globalSock = null;
 let telegramBot = null;
 
-async function startBot() {
+async function startBot(db) {
   const enableTelegram = process.env.ENABLE_TELEGRAM !== "false";
   const enableWhatsApp = process.env.ENABLE_WHATSAPP === "true";
 

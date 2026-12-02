@@ -5,7 +5,7 @@ import {
   updateHotspotUser,
   removeHotspotUser,
   getRouterInfo,
-} from "../src/mikrotik.js";
+} from "../src/mikrotik/mikrotik.js";
 
 // Tested MikroTik RouterOS v7 REST API endpoints:
 // /ip/hotspot/user?name=genesix - GET - it allows queries too

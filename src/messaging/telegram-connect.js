@@ -1,7 +1,7 @@
 import { Telegraf } from "telegraf";
 import https from "https";
 import { updateTelegramBot } from "./messaging.js";
-import config from "./config.js";
+import config from "../config.js";
 
 export function startTelegramBot(db, onMessage) {
   const token = process.env.TELEGRAM_TOKEN?.trim();

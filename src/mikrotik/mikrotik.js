@@ -1,5 +1,5 @@
 import axios from "axios";
-import config from "./config.js";
+import config from "../config.js";
 
 // Tested MikroTik RouterOS v7 REST API endpoints:
 // /ip/hotspot/user?name=genesix - GET - it allows queries too

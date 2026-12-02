@@ -4,7 +4,7 @@ import {
     updateHotspotUser,
     removeHotspotUser,
     getMikrotikClient
-} from '../src/mikrotik.js';
+} from '../src/mikrotik/mikrotik.js';
 
 const TEST_PIN     = '889900';
 const TEST_PROFILE = 'Hour'; // Match router profile (e.g. Hour, DAY, Week)

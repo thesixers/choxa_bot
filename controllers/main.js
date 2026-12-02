@@ -1,6 +1,7 @@
-import { fulfillPayment } from "../src/mikrotik/fulfillPayment";
+import { fulfillPayment } from "../src/mikrotik/fulfillPayment.js";
 
 export async function flutter_webhook(req, res) {
+  const db = req.db;
   console.log("Received flutterwave webhook");
   // 1. Verify signature — Flutterwave sends the secret hash you set in the dashboard
   //    as a plain string in the 'verif-hash' header (no HMAC needed)

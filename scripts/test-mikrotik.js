@@ -1,4 +1,4 @@
-import { getMikrotikClient, getRouterInfo } from '../src/mikrotik.js';
+import { getMikrotikClient, getRouterInfo } from '../src/mikrotik/mikrotik.js';
 
 async function testMikroTikConnection() {
     const client = getMikrotikClient();

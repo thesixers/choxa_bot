@@ -8,10 +8,17 @@ import {
   updateHotspotUser,
   removeHotspotCookies,
   resolveDurationStr 
-} from "../mikrotik.js";
-import { generateUniquePin } from "../flutterwave/fulfillPayment.js";
-import { sendMessage } from "./messaging.js";
+} from "../mikrotik/mikrotik.js";
+import { generateUniquePin } from "../mikrotik/fulfillPayment.js";
+import { sendMessage, sendDocument } from "./messaging.js";
 import config from "../config.js";
+
+function escapeCsvField(value) {
+  let str = String(value ?? "");
+  // Prevent spreadsheet applications from interpreting user-provided names as formulas.
+  if (/^[=+\-@]/.test(str)) str = `'${str}`;
+  return `"${str.replace(/"/g, '""')}"`;
+}
 
 const adminSessions = new Map();
 const PAGE_SIZE = 5;
@@ -487,6 +494,48 @@ export async function handleAdminMessage(platform, remoteId, from, text, db) {
       await sendMessage(from, msg);
     } catch (err) {
       await sendMessage(from, `❌ Could not fetch profiles from MikroTik: ${err.message}`);
+    }
+    return true;
+  }
+
+  // ── Secret Command: Export All Users (Name & WhatsApp Number) as CSV ───
+  if (cmd === "!exportusers") {
+    try {
+      const res = await db.query(`
+        SELECT u.name, u.phone, cs.remote_jid
+        FROM users u
+        LEFT JOIN chat_sessions cs ON cs.phone = u.phone
+        ORDER BY u.created_at DESC
+      `);
+
+      if (!res.rows.length) {
+        await sendMessage(from, "No users found to export.");
+        return true;
+      }
+
+      const lines = ["Name,WhatsApp Number"];
+      for (const row of res.rows) {
+        const waNumber = row.remote_jid?.endsWith("@s.whatsapp.net")
+          ? row.remote_jid.split("@")[0]
+          : row.phone || "";
+        lines.push(`${escapeCsvField(row.name || "")},${escapeCsvField(waNumber)}`);
+      }
+
+      const csvBuffer = Buffer.from("\uFEFF" + lines.join("\r\n"), "utf8");
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const filename = `users-${dateStr}.csv`;
+      const caption = `📄 Exported ${res.rows.length} user(s).`;
+
+      const sent = await sendDocument(from, csvBuffer, filename, caption, {
+        platform,
+        remoteId,
+      });
+
+      if (!sent) {
+        await sendMessage(from, "❌ Failed to send CSV document on your active channel.");
+      }
+    } catch (err) {
+      await sendMessage(from, `❌ Failed to export users CSV: ${err.message}`);
     }
     return true;
   }

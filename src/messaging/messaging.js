@@ -16,10 +16,13 @@ export function updateTelegramBot(bot) {
   tgBot = bot;
 }
 
-// Internal function to send specifically to WhatsApp with delay
+// Internal function to send specifically to WhatsApp with single human-typing simulation
 async function sendViaWhatsApp(jid, text) {
   if (!waSock) throw new Error("WhatsApp bot not initialized");
   if (!waSock.user) throw new Error("WhatsApp socket not fully authenticated");
+  if (waSock.ws && waSock.ws.isOpen === false) {
+    throw new Error("WhatsApp socket is not open");
+  }
 
   try {
     await waSock.sendPresenceUpdate("composing", jid);
@@ -30,7 +33,6 @@ async function sendViaWhatsApp(jid, text) {
     console.warn(`⚠️ Typing simulation failed for ${jid}, sending anyway...`);
   }
 
-  // The actual send (we'll call the original function, avoiding infinite loops if overridden)
   return await waSock.sendMessage(jid, { text });
 }
 
@@ -75,6 +77,28 @@ async function queueMessage(phone, text, sendToBoth) {
   }
 }
 
+async function resolveChannels(phone) {
+  const res = await dbPool.query(
+    `SELECT remote_jid, telegram_chat_id, preferred_platform FROM chat_sessions WHERE phone = $1`,
+    [phone],
+  );
+
+  const sessionExists = res.rows.length > 0;
+  let remote_jid = res.rows[0]?.remote_jid || null;
+  const telegram_chat_id = res.rows[0]?.telegram_chat_id || null;
+  const preferred_platform = res.rows[0]?.preferred_platform || "whatsapp";
+
+  // If no stored WhatsApp JID, but phone contains valid digits, derive the standard WhatsApp JID
+  if (!remote_jid && phone) {
+    const cleanDigits = phone.replace(/\D/g, "");
+    if (cleanDigits.length >= 7) {
+      remote_jid = `${cleanDigits}@s.whatsapp.net`;
+    }
+  }
+
+  return { sessionExists, remote_jid, telegram_chat_id, preferred_platform };
+}
+
 /**
  * Smart centralized sender
  * @param {string} phone The user's phone number (primary key)
@@ -89,23 +113,8 @@ export async function sendMessage(phone, text, options = {}) {
     return false;
   }
 
-  const res = await dbPool.query(
-    `SELECT remote_jid, telegram_chat_id, preferred_platform FROM chat_sessions WHERE phone = $1`,
-    [phone],
-  );
-
-  const sessionExists = res.rows.length > 0;
-  let remote_jid = res.rows[0]?.remote_jid || null;
-  let telegram_chat_id = res.rows[0]?.telegram_chat_id || null;
-  let preferred_platform = res.rows[0]?.preferred_platform || "whatsapp";
-
-  // If no stored WhatsApp JID, but phone contains valid digits, derive the standard WhatsApp JID
-  if (!remote_jid && phone) {
-    const cleanDigits = phone.replace(/\D/g, "");
-    if (cleanDigits.length >= 7) {
-      remote_jid = `${cleanDigits}@s.whatsapp.net`;
-    }
-  }
+  const { sessionExists, remote_jid, telegram_chat_id, preferred_platform } =
+    await resolveChannels(phone);
 
   // If neither channel is available at all
   if (!remote_jid && !telegram_chat_id) {
@@ -202,4 +211,69 @@ export async function sendMessage(phone, text, options = {}) {
   }
 
   return true;
+}
+
+/**
+ * Send a file/document attachment (e.g. CSV) over WhatsApp or Telegram.
+ * @param {string} phone
+ * @param {Buffer} buffer
+ * @param {string} filename
+ * @param {string} caption
+ * @param {object} options { platform?: 'whatsapp'|'telegram', remoteId?: string, mimetype?: string }
+ */
+export async function sendDocument(phone, buffer, filename, caption = "", options = {}) {
+  const { platform, remoteId, mimetype = "text/csv" } = options;
+
+  if (!dbPool) {
+    console.error("❌ Messaging router: DB pool not initialized.");
+    return false;
+  }
+
+  const { remote_jid, telegram_chat_id, preferred_platform } =
+    await resolveChannels(phone);
+
+  const targetWaJid = platform === "whatsapp" && remoteId ? remoteId : remote_jid;
+  const targetTgChatId = platform === "telegram" && remoteId ? remoteId : telegram_chat_id;
+  const primary = platform || preferred_platform;
+
+  const tryWADoc = async () => {
+    if (!targetWaJid || !waSock || !waSock.user || (waSock.ws && waSock.ws.isOpen === false)) {
+      return false;
+    }
+    try {
+      await waSock.sendMessage(targetWaJid, {
+        document: buffer,
+        mimetype,
+        fileName: filename,
+        ...(caption ? { caption } : {}),
+      });
+      return true;
+    } catch (e) {
+      console.warn(`⚠️ WhatsApp document send failed for ${phone}:`, e.message);
+      return false;
+    }
+  };
+
+  const tryTGDoc = async () => {
+    if (!targetTgChatId || !tgBot) return false;
+    try {
+      await tgBot.telegram.sendDocument(
+        targetTgChatId,
+        { source: buffer, filename },
+        caption ? { caption } : undefined,
+      );
+      return true;
+    } catch (e) {
+      console.warn(`⚠️ Telegram document send failed for ${phone}:`, e.message);
+      return false;
+    }
+  };
+
+  if (primary === "telegram") {
+    if (await tryTGDoc()) return true;
+    return await tryWADoc();
+  }
+
+  if (await tryWADoc()) return true;
+  return await tryTGDoc();
 }
