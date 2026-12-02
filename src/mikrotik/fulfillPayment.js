@@ -1,7 +1,7 @@
 import { provisionHotspotUser, buildMikrotikComment, generatePin, resolveDurationStr } from "./mikrotik.js";
-import { enqueueProvisioning } from "./provisioningQueue.js";
-import { sendMessage } from "./messaging.js";
-import config from "./config.js";
+import { enqueueProvisioning } from "../mikrotik/provisioningQueue.js";
+import { sendMessage } from "../messaging/messaging.js";
+import config from "../config.js";
 
 /**
  * Generates a unique 7-digit numeric login PIN not currently active.

@@ -1,6 +1,6 @@
 import axios from "axios";
 import { v4 as uuidv4 } from "uuid";
-import config from "./config.js";
+import config from "../config.js";
 
 const flw = axios.create({
   baseURL: config.flwBaseUrl,

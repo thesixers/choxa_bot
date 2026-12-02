@@ -8,10 +8,10 @@ import {
   updateHotspotUser,
   removeHotspotCookies,
   resolveDurationStr 
-} from "./mikrotik.js";
-import { generateUniquePin } from "./fulfillPayment.js";
+} from "../mikrotik.js";
+import { generateUniquePin } from "../flutterwave/fulfillPayment.js";
 import { sendMessage } from "./messaging.js";
-import config from "./config.js";
+import config from "../config.js";
 
 const adminSessions = new Map();
 const PAGE_SIZE = 5;

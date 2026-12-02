@@ -1,5 +1,5 @@
-import { sendMessage } from "./messaging.js";
-import { processPendingQueue } from "./provisioningQueue.js";
+import { sendMessage } from "../messaging/messaging.js";
+import { processPendingQueue } from "../mikrotik/provisioningQueue.js";
 import {
   removeHotspotUser,
   removeActiveSessions,
@@ -7,7 +7,7 @@ import {
   getHotspotUser,
   calculateExpiryDate,
 } from "./mikrotik.js";
-import config from "./config.js";
+import config from "../config.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Job A — Retry sending queued offline messages (Runs every 3 minutes)
@@ -40,7 +40,7 @@ async function retryOfflineMessages(db) {
           // Successfully delivered — mark sent
           await db.query(
             `UPDATE message_queue SET status = 'sent', last_attempted_at = NOW() WHERE id = $1`,
-            [msg.id],
+            [msg.id]
           );
           console.log(`✅ Queued message ${msg.id} delivered to ${msg.phone}`);
         } else {
@@ -50,11 +50,13 @@ async function retryOfflineMessages(db) {
 
           await db.query(
             `UPDATE message_queue SET attempts = $1, status = $2, last_attempted_at = NOW() WHERE id = $3`,
-            [nextAttempt, newStatus, msg.id],
+            [nextAttempt, newStatus, msg.id]
           );
 
           if (newStatus === "failed") {
-            console.warn(`⚠️ Queued message ${msg.id} for ${msg.phone} failed after ${nextAttempt} attempts — marked failed.`);
+            console.warn(
+              `⚠️ Queued message ${msg.id} for ${msg.phone} failed after ${nextAttempt} attempts — marked failed.`
+            );
           }
         }
       } catch (err) {
@@ -64,11 +66,13 @@ async function retryOfflineMessages(db) {
 
         await db.query(
           `UPDATE message_queue SET attempts = $1, status = $2, last_attempted_at = NOW() WHERE id = $3`,
-          [nextAttempt, newStatus, msg.id],
+          [nextAttempt, newStatus, msg.id]
         );
 
         if (newStatus === "failed") {
-          console.warn(`⚠️ Queued message ${msg.id} for ${msg.phone} failed after ${nextAttempt} attempts — marked failed.`);
+          console.warn(
+            `⚠️ Queued message ${msg.id} for ${msg.phone} failed after ${nextAttempt} attempts — marked failed.`
+          );
         }
       }
     }
@@ -113,7 +117,12 @@ async function activateNewLogins(db) {
       // If not currently connected, check if router reports any uptime accumulated
       if (!hasLoggedIn) {
         const mkUser = await getHotspotUser(pinStr);
-        if (mkUser && mkUser.uptime && mkUser.uptime !== "0s" && mkUser.uptime !== "00:00:00") {
+        if (
+          mkUser &&
+          mkUser.uptime &&
+          mkUser.uptime !== "0s" &&
+          mkUser.uptime !== "00:00:00"
+        ) {
           hasLoggedIn = true;
         }
       }
@@ -126,11 +135,14 @@ async function activateNewLogins(db) {
           `UPDATE subscriptions 
            SET start_time = $1, expiry_time = $2 
            WHERE id = $3`,
-          [now, expiryTime, sub.id],
+          [now, expiryTime, sub.id]
         );
 
-        console.log(`🚀 Activated ticket PIN ${sub.pin} (${sub.plan_name}) — expires at ${expiryTime.toLocaleString()}`);
-
+        console.log(
+          `🚀 Activated ticket PIN ${sub.pin} (${
+            sub.plan_name
+          }) — expires at ${expiryTime.toLocaleString()}`
+        );
 
         if (sub.phone) {
           const formattedExpiry = expiryTime.toLocaleString("en-GB", {
@@ -142,11 +154,11 @@ async function activateNewLogins(db) {
           await sendMessage(
             sub.phone,
             `🚀 *Your ${config.ispName} Ticket is Now Active!*\n\n` +
-            `📦 Plan: *${sub.plan_name}*\n` +
-            `🎟️ PIN: \`${sub.pin}\`\n` +
-            `⏰ *Valid Until:* ${formattedExpiry}\n\n` +
-            `Enjoy high-speed browsing! 🛰️`,
-            { sendToBoth: true },
+              `📦 Plan: *${sub.plan_name}*\n` +
+              `🎟️ PIN: \`${sub.pin}\`\n` +
+              `⏰ *Valid Until:* ${formattedExpiry}\n\n` +
+              `Enjoy high-speed browsing! 🛰️`,
+            { sendToBoth: true }
           );
         }
       }
@@ -182,7 +194,9 @@ async function expireOverdueTickets(db) {
 
     if (!rows.length) return;
 
-    console.log(`⏰ Expiry job: found ${rows.length} overdue activated ticket(s)`);
+    console.log(
+      `⏰ Expiry job: found ${rows.length} overdue activated ticket(s)`
+    );
 
     for (const sub of rows) {
       try {
@@ -197,24 +211,31 @@ async function expireOverdueTickets(db) {
         // 3. Mark expired in DB
         await db.query(
           `UPDATE subscriptions SET status = 'expired' WHERE id = $1`,
-          [sub.id],
+          [sub.id]
         );
 
-        console.log(`✅ Expired ticket PIN ${sub.pin} (${sub.plan_name}) for ${sub.phone || "Walk-in"}`);
+        console.log(
+          `✅ Expired ticket PIN ${sub.pin} (${sub.plan_name}) for ${
+            sub.phone || "Walk-in"
+          }`
+        );
 
         // 4. Notify the user
         if (sub.phone) {
           await sendMessage(
             sub.phone,
             `⏰ *Your ${config.ispName} Plan Has Expired*\n\n` +
-            `📦 Plan: *${sub.plan_name}*\n` +
-            `🎟️ PIN: \`${sub.pin}\`\n\n` +
-            `To continue enjoying internet access, send *Hi* to purchase a new plan. 🚀`,
-            { sendToBoth: true },
+              `📦 Plan: *${sub.plan_name}*\n` +
+              `🎟️ PIN: \`${sub.pin}\`\n\n` +
+              `To continue enjoying internet access, send *Hi* to purchase a new plan. 🚀`,
+            { sendToBoth: true }
           );
         }
       } catch (err) {
-        console.error(`❌ Failed to expire ticket PIN ${sub.pin}:`, err.message);
+        console.error(
+          `❌ Failed to expire ticket PIN ${sub.pin}:`,
+          err.message
+        );
       }
     }
   } catch (err) {
@@ -231,28 +252,28 @@ export function startScheduler(db) {
   // 1. Run provisioning queue check every 30 seconds
   setInterval(() => {
     processPendingQueue(db).catch((err) =>
-      console.error("Error in processPendingQueue:", err.message),
+      console.error("Error in processPendingQueue:", err.message)
     );
   }, 30 * 1000);
 
   // 2. Run first-login activation check every 60 seconds
   setInterval(() => {
     activateNewLogins(db).catch((err) =>
-      console.error("Error in activateNewLogins:", err.message),
+      console.error("Error in activateNewLogins:", err.message)
     );
   }, 60 * 1000);
 
   // 3. Run ticket expiry check every 2 minutes
   setInterval(() => {
     expireOverdueTickets(db).catch((err) =>
-      console.error("Error in expireOverdueTickets:", err.message),
+      console.error("Error in expireOverdueTickets:", err.message)
     );
   }, 2 * 60 * 1000);
 
   // 4. Run offline message retries every 3 minutes
   setInterval(() => {
     retryOfflineMessages(db).catch((err) =>
-      console.error("Error in retryOfflineMessages:", err.message),
+      console.error("Error in retryOfflineMessages:", err.message)
     );
   }, 3 * 60 * 1000);
 }

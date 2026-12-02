@@ -19,6 +19,14 @@ export const config = {
     hotspotServer: process.env.MIKROTIK_HOTSPOT_SERVER || "all",
   },
   allowPayment: process.env.ENABLE_WHATSAPP === "true",
+  vibe: {
+    logger: {
+      lifecycle: true,
+      prettyPrint: process.env.NODE_ENV !== "production",
+      dest: process.env.NODE_ENV === "test" ? "console" : "file",
+      logFile: "../choxa_logs.txt",
+    },
+  },
 };
 
 export default config;

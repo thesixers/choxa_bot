@@ -1,6 +1,6 @@
 import { provisionHotspotUser, buildMikrotikComment, resolveDurationStr } from "./mikrotik.js";
-import { sendMessage } from "./messaging.js";
-import config from "./config.js";
+import { sendMessage } from "../messaging/messaging.js";
+import config from "../config.js";
 
 // Retry interval: check quickly so when router/power comes online, tickets provision promptly (max 2-3 mins)
 const RETRY_INTERVAL_MINUTES = 2;

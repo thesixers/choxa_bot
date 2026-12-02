@@ -3,7 +3,7 @@ import {
   verifyVirtualAccountPayment,
 } from "./flutterwave.js";
 import { fulfillPayment } from "./fulfillPayment.js";
-import { sendMessage } from "./messaging.js";
+import { sendMessage } from "./messaging/messaging.js";
 import { handleAdminMessage } from "./adminHandler.js";
 import config from "./config.js";
 
