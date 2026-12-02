@@ -25,7 +25,7 @@
   "license": "ISC",
   "packageManager": "pnpm@10.17.1",
   "dependencies": {
-    "@whiskeysockets/baileys": "7.0.0-rc11",
+    "@whiskeysockets/baileys": "7.0.0-rc14",
     "axios": "^1.16.1",
     "cors": "^2.8.6",
     "jsonwebtoken": "^9.0.3",

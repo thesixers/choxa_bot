@@ -23,8 +23,9 @@ const app = vibe({
   logger: {
     lifecycle: true,
     prettyPrint: process.env.NODE_ENV !== "production",
-    dest: process.env.NODE_ENV === "test" ? "console" : "file",
-    logFile: "./starlink_logs.txt"
+    dest: "both",
+    logFile: "./starlink_logs.txt",
+    level: "debug"
   },
 });
 

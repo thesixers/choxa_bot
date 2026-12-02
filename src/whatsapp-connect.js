@@ -1,7 +1,7 @@
 import makeWASocket, {
   useMultiFileAuthState,
   DisconnectReason,
-  fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
 } from "@whiskeysockets/baileys";
 
 import pino from "pino";
@@ -11,19 +11,20 @@ import qrcode from "qrcode-terminal";
 export async function connectToWhatsApp(onMessage, onReconnect, retryDelay = 5000) {
   const { state, saveCreds } = await useMultiFileAuthState("auth");
 
-  const { version, isLatest } = await fetchLatestBaileysVersion();
+  const { version, isLatest, error } = await fetchLatestWaWebVersion();
 
+console.log(
+  `WhatsApp Web version: ${version.join(".")} | Latest: ${isLatest}`
+);
 
-  // Fully-silenced logger: Baileys v7 sometimes creates child loggers that
-  // bypass level:"silent" and dump Signal Protocol session objects (Buffers)
-  // to stdout during reconnections. Overriding child() prevents that.
-  const silentLogger = Object.assign(pino({ level: "silent" }), {
-    child: () => silentLogger,
-  });
+if (error) {
+  console.warn("Could not fetch live WhatsApp version:", error.message);
+}
+
 
   const sock = makeWASocket({
     version,
-    logger: silentLogger,
+    logger: pino({ level: "silent" }),
     auth: state,
     printQRInTerminal: true,
     syncFullHistory: false, // Memory Optimization: Do not download old chats
@@ -34,7 +35,7 @@ export async function connectToWhatsApp(onMessage, onReconnect, retryDelay = 500
       // Memory Optimization: Prevents Baileys from locally caching messages for replies
       return { conversation: "hello" };
     },
-    browser: ["Ubuntu", "Chrome", "20.0.04"]
+    browser: ["Chrome", "Windows", "10.0"]
   });
 
   // ─────────────────────────────────────────────────────────
@@ -109,7 +110,8 @@ export async function connectToWhatsApp(onMessage, onReconnect, retryDelay = 500
     }
   });
 
-  sock.ev.on("messages.upsert", async ({ messages }) => {
+  sock.ev.on("messages.upsert", async ({ messages, type }) => {
+if (!messages?.length) return;
     const msg = messages[0];
 
     // Ignore messages sent by the bot itself
