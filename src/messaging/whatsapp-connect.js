@@ -16,6 +16,7 @@ const KEEPALIVE_INTERVAL_MS = 30_000;
 const WATCHDOG_INTERVAL_MS = 30_000;
 const HANDSHAKE_STALE_MS = 2 * 60 * 1000;
 const DISCONNECTED_STALE_MS = 6 * 60 * 1000;
+const INBOUND_STALE_MS = 10 * 60 * 1000;
 
 let activeSock = null;
 let isConnected = false;
@@ -27,6 +28,7 @@ let connectStartedAt = 0;
 let disconnectedSince = 0;
 let cachedVersion = null;
 let isConnecting = false;
+let lastInboundAt = 0;
 
 /**
  * Unwraps ephemeral/view-once wrappers and extracts plain text from a Baileys message.
@@ -147,6 +149,19 @@ function ensureWatchdog(onMessage, onReconnect) {
         disconnectedSince = Date.now();
         cleanupSocket(activeSock);
         activeSock = null;
+        scheduleReconnect(onMessage, onReconnect, INITIAL_RETRY_DELAY);
+        return;
+      }
+
+      // A socket can remain nominally open while it no longer delivers events.
+      // Rebuild it only after the session has received real inbound traffic.
+      if (lastInboundAt && Date.now() - lastInboundAt > INBOUND_STALE_MS) {
+        console.warn("⚠️ Watchdog: WhatsApp inbound events have gone stale. Forcing reconnect...");
+        isConnected = false;
+        disconnectedSince = Date.now();
+        const staleSock = activeSock;
+        activeSock = null;
+        cleanupSocket(staleSock);
         scheduleReconnect(onMessage, onReconnect, INITIAL_RETRY_DELAY);
       }
       return;
@@ -286,6 +301,7 @@ export async function connectToWhatsApp(onMessage, onReconnect, retryDelay = INI
         currentRetryDelay = INITIAL_RETRY_DELAY;
         connectStartedAt = 0;
         disconnectedSince = 0;
+        lastInboundAt = 0;
         if (reconnectTimer) {
           clearTimeout(reconnectTimer);
           reconnectTimer = null;
@@ -326,6 +342,8 @@ export async function connectToWhatsApp(onMessage, onReconnect, retryDelay = INI
 
           const text = extractMessageText(msg);
           if (!text) continue;
+
+          lastInboundAt = Date.now();
 
           // from  = the JID we reply to (could be LID or PN — use as-is)
           // pnJid = the phone-number JID for DB phone extraction
